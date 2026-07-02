@@ -1,0 +1,4 @@
+interface:
+  display_name: "Torrential MCP"
+  short_description: "Torrent tools for agent workflows"
+  default_prompt: "Use Torrential to search, inspect, download, host, and seed torrents through the local MCP server."

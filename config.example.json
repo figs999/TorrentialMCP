@@ -1,0 +1,33 @@
+{
+  "sources": {
+    "rss": [
+      {
+        "id": "linux-isos",
+        "label": "Linux ISOs",
+        "feedUrl": "https://example.test/linux.rss"
+      }
+    ],
+    "httpJson": [
+      {
+        "id": "custom-json",
+        "label": "Custom JSON Index",
+        "searchUrl": "https://index.example.test/api/search",
+        "queryParam": "q",
+        "resultsPath": "results",
+        "fieldMap": {
+          "title": "name",
+          "infoHash": "info_hash",
+          "sizeBytes": "size",
+          "seeders": "seeders",
+          "leechers": "leechers",
+          "category": "category",
+          "sourceUrl": "url"
+        }
+      }
+    ]
+  },
+  "storage": {
+    "downloadDir": "./.torrential/downloads",
+    "queueStatePath": "./.torrential/queue-state.json"
+  }
+}

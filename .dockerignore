@@ -1,0 +1,9 @@
+node_modules
+dist
+.git
+.torrential
+*.log
+.env
+.env.*
+docs/superpowers/plans
+docs/superpowers/specs

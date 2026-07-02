@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { createToolHandlers } from "../src/mcp/tools";
+import { SearchService } from "../src/search/searchService";
+import { QueueService } from "../src/worker/queueService";
+import { FakeTorrentEngine } from "../src/worker/torrentEngine";
+
+describe("Torrential tool handlers", () => {
+  it("initializes as a local open-source MCP", async () => {
+    const handlers = createToolHandlers({
+      search: new SearchService([]),
+      queue: new QueueService({ engine: new FakeTorrentEngine(), defaultDownloadDir: "C:/tmp/torrential" }),
+    });
+
+    const initialized = await handlers.initialize({});
+
+    expect(initialized).toMatchObject({
+      status: "ready",
+      mode: "local",
+      message: expect.stringMatching(/local/i),
+    });
+    expect(Object.keys(initialized).sort()).toEqual(["downloadDir", "message", "mode", "status"]);
+  });
+
+  it("searches, downloads, reports status, and stops hosted torrents locally", async () => {
+    const engine = new FakeTorrentEngine();
+    const search = new SearchService([
+      {
+        id: "fixture",
+        label: "Fixture",
+        type: "publicIndex",
+        capabilities: ["search"],
+        enabled: true,
+        async search() {
+          return [
+            {
+              title: "fixture file",
+              infoHash: "ffffffffffffffffffffffffffffffffffffffff",
+              magnet: "magnet:?xt=urn:btih:ffffffffffffffffffffffffffffffffffffffff&dn=fixture",
+              sizeBytes: 42,
+              seeders: 7,
+              leechers: 1,
+            },
+          ];
+        },
+      },
+    ]);
+    const handlers = createToolHandlers({
+      search,
+      queue: new QueueService({ engine, defaultDownloadDir: "C:/tmp/torrential" }),
+    });
+
+    const results = await handlers.search({ query: "fixture" });
+    const job = await handlers.download({ resultId: results.results[0]!.resultId });
+    const hosted = await handlers.host({ path: "C:/tmp/torrential/dataset", name: "dataset", seedImmediately: true });
+    const stopped = await handlers.unhost({ hostedTorrentId: hosted.hostedTorrentId });
+    const status = await handlers.status({ jobId: job.jobId });
+
+    expect(job).toMatchObject({ status: "downloading", executionMode: "local", locality: "local" });
+    expect(status.jobs[0]?.jobId).toBe(job.jobId);
+    expect(stopped).toMatchObject({ hostedTorrentId: hosted.hostedTorrentId, status: "paused" });
+    expect(engine.stats(job.jobId)).toBeDefined();
+  });
+
+  it("downloads from a bare info hash by building a magnet", async () => {
+    const engine = new FakeTorrentEngine();
+    const handlers = createToolHandlers({
+      search: new SearchService([]),
+      queue: new QueueService({ engine, defaultDownloadDir: "C:/tmp/torrential" }),
+    });
+
+    const job = await handlers.download({
+      infoHash: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      title: "Bare Hash",
+    });
+
+    expect(job).toMatchObject({
+      title: "Bare Hash",
+      infoHash: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      status: "downloading",
+      executionMode: "local",
+      locality: "local",
+    });
+    expect(job.magnet).toContain("xt=urn:btih:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee");
+    expect(job.magnet).toContain("dn=Bare%20Hash");
+    expect(engine.stats(job.jobId)).toBeDefined();
+  });
+});

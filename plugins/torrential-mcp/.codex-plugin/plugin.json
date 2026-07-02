@@ -1,0 +1,23 @@
+{
+  "name": "torrential-mcp",
+  "version": "0.1.0",
+  "description": "open-source local MCP and Skill for torrent search, download, hosting, and seeding workflows.",
+  "author": {
+    "name": "Torrential"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Torrential MCP",
+    "shortDescription": "Search, acquire, host, and seed torrents through a local MCP.",
+    "longDescription": "Torrential MCP gives agents a local open-source torrent capability layer with source-neutral search, asynchronous downloads, local hosting and seeding, and queue status controls.",
+    "developerName": "Torrential",
+    "category": "Productivity",
+    "capabilities": ["Local MCP", "Torrent Search", "Torrent Download", "Torrent Hosting", "Torrent Seeding"],
+    "defaultPrompt": [
+      "Search torrents and inspect the healthiest result.",
+      "Download this magnet and report queue progress.",
+      "Host a local folder as a torrent."
+    ]
+  },
+  "mcpServers": "./.mcp.json"
+}
