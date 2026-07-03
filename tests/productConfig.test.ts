@@ -34,6 +34,15 @@ describe("product config", () => {
           downloadDir: join(dir, "downloads"),
           queueStatePath: join(dir, "queue-state.json"),
         },
+        discovery: {
+          nostr: {
+            enabled: true,
+            relays: ["wss://relay.example.test"],
+            secretKey: "11".repeat(32),
+            maxWaitMs: 1500,
+            availabilityTtlSeconds: 600,
+          },
+        },
       }),
       "utf8",
     );
@@ -41,9 +50,16 @@ describe("product config", () => {
     const config = await loadProductConfig(path);
     const sources = buildSourcesFromConfig(config.sources);
 
-    expect(Object.keys(config).sort()).toEqual(["sources", "storage"]);
+    expect(Object.keys(config).sort()).toEqual(["discovery", "sources", "storage"]);
     expect(Object.keys(config.storage).sort()).toEqual(["downloadDir", "queueStatePath"]);
     expect(config.storage.queueStatePath).toContain("queue-state.json");
+    expect(config.discovery.nostr).toMatchObject({
+      enabled: true,
+      relays: ["wss://relay.example.test"],
+      secretKey: "11".repeat(32),
+      maxWaitMs: 1500,
+      availabilityTtlSeconds: 600,
+    });
     expect(sources).toHaveLength(2);
     expect(sources[0]).toMatchObject({ id: "linux", label: "Linux ISOs", enabled: true });
     expect(sources[1]).toMatchObject({ id: "json-index", label: "JSON Index", type: "api" });

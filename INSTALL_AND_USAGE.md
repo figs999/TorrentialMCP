@@ -6,12 +6,12 @@ This guide gets Torrential MCP running locally for agents.
 
 - Node.js 22 or newer
 - npm
-- Network access for public torrent indexes and BitTorrent swarms
+- Network access for public torrent indexes, BitTorrent swarms, and optional Nostr discovery relays
 
 ## Install From Source
 
 ```bash
-git clone https://github.com/YOUR_ORG/torrential-mcp.git
+git clone https://github.com/figs999/TorrentialMCP.git
 cd torrential-mcp
 npm install
 npm run build
@@ -142,6 +142,20 @@ npm run dev:stdio
   "storage": {
     "downloadDir": "./.torrential/downloads",
     "queueStatePath": "./.torrential/queue-state.json"
+  },
+  "discovery": {
+    "nostr": {
+      "enabled": true,
+      "relays": [
+        "wss://relay.damus.io",
+        "wss://nos.lol",
+        "wss://relay.nostr.band",
+        "wss://relay.snort.social"
+      ],
+      "secretKey": "optional 64-hex or nsec key",
+      "maxWaitMs": 4000,
+      "availabilityTtlSeconds": 900
+    }
   }
 }
 ```
@@ -151,6 +165,11 @@ npm run dev:stdio
 - `TORRENTIAL_CONFIG_FILE`: JSON config path.
 - `TORRENTIAL_RSS_SOURCES`: semicolon-separated `id|Label|https://example.test/feed.rss` entries.
 - `TORRENTIAL_DOWNLOAD_DIR`: default local download directory.
+- `TORRENTIAL_DISCOVERY`: set to `off` to disable discovery or `memory` for local deterministic tests.
+- `TORRENTIAL_NOSTR_RELAYS`: comma- or semicolon-separated public relay URLs.
+- `TORRENTIAL_NOSTR_SECRET_KEY`: optional Nostr secret key as 64 hex characters or `nsec`; omitted means an ephemeral process key.
+- `TORRENTIAL_NOSTR_MAX_WAIT_MS`: relay publish/search wait timeout in milliseconds.
+- `TORRENTIAL_NOSTR_AVAILABILITY_TTL_SECONDS`: lifetime for active Nostr availability announcements; default is `900`.
 - `TORRENTIAL_ENGINE=fake`: deterministic test engine; omit to use WebTorrent.
 - `PORT`: HTTP server port.
 
@@ -177,10 +196,30 @@ Example arguments:
 Built-in source IDs:
 
 ```text
-fitgirl, yts, tpb, tpb-movies, x1337-movies, eztv, solid, tpb-tv, x1337-tv, nyaa, subsplease
+published, fitgirl, yts, tpb, tpb-movies, x1337-movies, eztv, solid, tpb-tv, x1337-tv, nyaa, subsplease
 ```
 
 Bare 40-character info hashes are accepted as direct magnet identities.
+
+The `published` source searches Torrential records discovered through configured Nostr relays. Name searches return active availability announcements, so results represent torrents recently announced by a seeding agent:
+
+```json
+{
+  "query": "agent report",
+  "sources": ["published"],
+  "limit": 5
+}
+```
+
+If the counterparty gives you a 40-character info hash, search that hash through `published`. Hash lookup uses relay-indexed `#x` tags and can find persistent Torrential or NIP-35 catalog records even if no current active announcement is visible:
+
+```json
+{
+  "query": "611021834b8ee3d75b68752e9fdc6388cc727c69",
+  "sources": ["published"],
+  "limit": 5
+}
+```
 
 ### `torrent.inspect`
 
@@ -223,7 +262,32 @@ Use `torrent.host` to create a torrent from a local file or folder:
 }
 ```
 
-Use `torrent.unhost` to stop hosting by `hostedTorrentId`.
+Use `torrent.publish` to advertise a hosted torrent's magnet to public discovery relays:
+
+```json
+{
+  "hostedTorrentId": "hosted_...",
+  "description": "Quarterly report shared by an agent.",
+  "tags": ["report", "agent-share"],
+  "availabilityTtlSeconds": 900
+}
+```
+
+You can also publish a known magnet, info hash, or search result:
+
+```json
+{
+  "magnet": "magnet:?xt=urn:btih:...",
+  "title": "agent dataset",
+  "tags": ["dataset"]
+}
+```
+
+Publishing does not upload the file to Nostr. It writes signed public metadata containing the magnet, searchable tags, a NIP-35 torrent record, and a short-lived active availability announcement. The file still moves through BitTorrent, and at least one peer must seed the torrent for downloads to complete.
+
+Use a stable `TORRENTIAL_NOSTR_SECRET_KEY` if you want later active announcements or withdrawals to replace earlier ones under the same Nostr identity. Without it, the server generates an ephemeral process key.
+
+Use `torrent.unhost` to stop hosting by `hostedTorrentId`. When discovery is configured, unhosting also withdraws the active availability announcement while leaving the persistent catalog record discoverable by exact info hash.
 
 Use `torrent.seed` and `torrent.unseed` to join or leave an existing swarm from a local path.
 

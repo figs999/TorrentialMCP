@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DiscoveryService, InMemoryDiscoveryProvider, createPublishedSource } from "../src/discovery";
 import { createToolHandlers } from "../src/mcp/tools";
 import { SearchService } from "../src/search/searchService";
 import { QueueService } from "../src/worker/queueService";
@@ -83,5 +84,77 @@ describe("Torrential tool handlers", () => {
     expect(job.magnet).toContain("xt=urn:btih:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee");
     expect(job.magnet).toContain("dn=Bare%20Hash");
     expect(engine.stats(job.jobId)).toBeDefined();
+  });
+
+  it("publishes a hosted torrent into configured discovery sources", async () => {
+    const engine = new FakeTorrentEngine();
+    const discovery = new DiscoveryService([new InMemoryDiscoveryProvider()]);
+    const handlers = createToolHandlers({
+      search: new SearchService([createPublishedSource(discovery)]),
+      queue: new QueueService({ engine, defaultDownloadDir: "C:/tmp/torrential" }),
+      discovery,
+    });
+
+    const hosted = await handlers.host({
+      path: "C:/tmp/torrential/agent-report",
+      name: "agent-report",
+      seedImmediately: true,
+    });
+    const published = await handlers.publish({
+      hostedTorrentId: hosted.hostedTorrentId,
+      description: "Report shared between agents.",
+      tags: ["report", "agent-share"],
+    });
+    const results = await handlers.search({
+      query: "report",
+      sources: ["published"],
+    });
+
+    expect(published).toMatchObject({
+      title: "agent-report",
+      infoHash: hosted.infoHash,
+      magnet: hosted.magnet,
+      published: true,
+    });
+    expect(results.results[0]).toMatchObject({
+      source: "published",
+      infoHash: hosted.infoHash,
+      title: "agent-report",
+      availability: expect.objectContaining({ active: true }),
+    });
+  });
+
+  it("withdraws active availability when unhosting but preserves exact hash discovery", async () => {
+    const engine = new FakeTorrentEngine();
+    const discovery = new DiscoveryService([new InMemoryDiscoveryProvider()]);
+    const handlers = createToolHandlers({
+      search: new SearchService([createPublishedSource(discovery)]),
+      queue: new QueueService({ engine, defaultDownloadDir: "C:/tmp/torrential" }),
+      discovery,
+    });
+
+    const hosted = await handlers.host({
+      path: "C:/tmp/torrential/agent-report",
+      name: "agent-report",
+      seedImmediately: true,
+    });
+    await handlers.publish({
+      hostedTorrentId: hosted.hostedTorrentId,
+      tags: ["report", "agent-share"],
+    });
+    await handlers.unhost({ hostedTorrentId: hosted.hostedTorrentId });
+
+    const nameResults = await handlers.search({ query: "agent-report", sources: ["published"] });
+    const hashResults = await handlers.search({ query: hosted.infoHash!, sources: ["published"] });
+
+    expect(nameResults.results).toEqual([]);
+    expect(hashResults.results).toEqual([
+      expect.objectContaining({
+        source: "published",
+        infoHash: hosted.infoHash,
+        title: "agent-report",
+        availability: expect.objectContaining({ active: false }),
+      }),
+    ]);
   });
 });

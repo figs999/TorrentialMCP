@@ -72,6 +72,7 @@ function normalizeResult(
     addedAt: raw.addedAt,
     filesCount: raw.filesCount,
     category: raw.category,
+    availability: raw.availability,
     rankSignals: {
       seeders: raw.seeders,
       leechers: raw.leechers,

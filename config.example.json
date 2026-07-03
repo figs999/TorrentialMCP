@@ -29,5 +29,18 @@
   "storage": {
     "downloadDir": "./.torrential/downloads",
     "queueStatePath": "./.torrential/queue-state.json"
+  },
+  "discovery": {
+    "nostr": {
+      "enabled": true,
+      "relays": [
+        "wss://relay.damus.io",
+        "wss://nos.lol",
+        "wss://relay.nostr.band",
+        "wss://relay.snort.social"
+      ],
+      "maxWaitMs": 4000,
+      "availabilityTtlSeconds": 900
+    }
   }
 }

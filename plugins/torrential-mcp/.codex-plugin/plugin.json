@@ -1,22 +1,31 @@
 {
   "name": "torrential-mcp",
   "version": "0.1.0",
-  "description": "open-source local MCP and Skill for torrent search, download, hosting, and seeding workflows.",
+  "description": "open-source local MCP and Skill for torrent search, download, hosting, seeding, and public publish/discovery workflows.",
   "author": {
     "name": "Torrential"
   },
   "skills": "./skills/",
   "interface": {
     "displayName": "Torrential MCP",
-    "shortDescription": "Search, acquire, host, and seed torrents through a local MCP.",
-    "longDescription": "Torrential MCP gives agents a local open-source torrent capability layer with source-neutral search, asynchronous downloads, local hosting and seeding, and queue status controls.",
+    "shortDescription": "Search, acquire, host, publish, and seed torrents through a local MCP.",
+    "longDescription": "Torrential MCP gives agents a local open-source torrent capability layer with source-neutral search, asynchronous downloads, local hosting and seeding, queue status controls, and Nostr-backed public discovery for agent-published magnets with NIP-35 catalog records and active availability announcements.",
     "developerName": "Torrential",
     "category": "Productivity",
-    "capabilities": ["Local MCP", "Torrent Search", "Torrent Download", "Torrent Hosting", "Torrent Seeding"],
+    "capabilities": [
+      "Local MCP",
+      "Torrent Search",
+      "Torrent Download",
+      "Torrent Hosting",
+      "Torrent Publish",
+      "Torrent Seeding",
+      "Nostr Discovery"
+    ],
     "defaultPrompt": [
       "Search torrents and inspect the healthiest result.",
       "Download this magnet and report queue progress.",
-      "Host a local folder as a torrent."
+      "Host a local folder as a torrent.",
+      "Publish a hosted torrent so another agent can find it."
     ]
   },
   "mcpServers": "./.mcp.json"

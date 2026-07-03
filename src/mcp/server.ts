@@ -137,6 +137,29 @@ export function createTorrentialMcpServer(deps: McpRuntimeDeps): McpServer {
   );
 
   server.registerTool(
+    "torrent.publish",
+    {
+      title: "Publish torrent",
+      description: "Publish a hosted torrent, search result, magnet URI, or info hash to configured discovery providers.",
+      inputSchema: {
+        hostedTorrentId: z.string().optional(),
+        resultId: z.string().optional(),
+        magnet: z.string().optional(),
+        infoHash: z.string().optional(),
+        title: z.string().optional(),
+        description: z.string().optional(),
+        tags: z.array(z.string()).optional(),
+        sizeBytes: z.number().int().nonnegative().optional(),
+        filesCount: z.number().int().nonnegative().optional(),
+        category: z.string().optional(),
+        active: z.boolean().optional(),
+        availabilityTtlSeconds: z.number().int().positive().optional(),
+      },
+    },
+    async (args) => run(() => handlers.publish(args)),
+  );
+
+  server.registerTool(
     "torrent.seed",
     {
       title: "Seed torrent",

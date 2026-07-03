@@ -1,3 +1,4 @@
+import type { DiscoveryService } from "../discovery/index.js";
 import type { TorrentialInitializeResponse } from "../domain/types.js";
 import type { SearchService } from "../search/searchService.js";
 import { buildMagnet, parseMagnet } from "../torrent/magnet.js";
@@ -6,6 +7,7 @@ import type { QueueService } from "../worker/queueService.js";
 export interface ToolHandlerDeps {
   search: SearchService;
   queue: QueueService;
+  discovery?: DiscoveryService;
 }
 
 export interface DownloadToolInput {
@@ -18,6 +20,21 @@ export interface DownloadToolInput {
   priority?: "low" | "normal" | "high";
   labels?: string[];
   seedAfterComplete?: boolean;
+}
+
+export interface PublishToolInput {
+  hostedTorrentId?: string;
+  resultId?: string;
+  magnet?: string;
+  infoHash?: string;
+  title?: string;
+  description?: string;
+  tags?: string[];
+  sizeBytes?: number;
+  filesCount?: number;
+  category?: string;
+  active?: boolean;
+  availabilityTtlSeconds?: number;
 }
 
 export function createToolHandlers(deps: ToolHandlerDeps) {
@@ -102,6 +119,38 @@ export function createToolHandlers(deps: ToolHandlerDeps) {
       return deps.queue.host(input);
     },
 
+    async publish(input: PublishToolInput) {
+      if (!deps.discovery) throw new Error("No discovery providers are configured");
+
+      const hosted = input.hostedTorrentId ? deps.queue.hostedStatus(input.hostedTorrentId) : undefined;
+      if (input.hostedTorrentId && !hosted) throw new Error(`Unknown hosted torrent: ${input.hostedTorrentId}`);
+
+      const result = input.resultId ? deps.search.getResult(input.resultId) : undefined;
+      if (input.resultId && !result) throw new Error(`Unknown search result: ${input.resultId}`);
+
+      const title = input.title ?? hosted?.name ?? result?.title ?? input.infoHash;
+      const magnet =
+        input.magnet ??
+        hosted?.magnet ??
+        result?.magnet ??
+        (input.infoHash ? buildMagnet(input.infoHash, title ?? input.infoHash) : undefined);
+      if (!magnet) throw new Error("publish requires a hostedTorrentId, resultId, magnet, or infoHash");
+      const parsed = parseMagnet(magnet);
+      if (!parsed) throw new Error("Invalid magnet URI");
+
+      return deps.discovery.publish({
+        title: title ?? parsed.name ?? parsed.infoHash,
+        magnet,
+        description: input.description,
+        tags: input.tags,
+        sizeBytes: input.sizeBytes ?? result?.sizeBytes,
+        filesCount: input.filesCount ?? result?.filesCount,
+        category: input.category ?? result?.category,
+        active: input.active ?? true,
+        availabilityTtlSeconds: input.availabilityTtlSeconds,
+      });
+    },
+
     async seed(input: { magnet: string; title?: string; path?: string }) {
       return deps.queue.seed(input);
     },
@@ -111,7 +160,24 @@ export function createToolHandlers(deps: ToolHandlerDeps) {
     },
 
     async unhost(input: { hostedTorrentId: string }) {
-      return deps.queue.unhost(input.hostedTorrentId);
+      const hosted = deps.queue.hostedStatus(input.hostedTorrentId);
+      const stopped = await deps.queue.unhost(input.hostedTorrentId);
+      if (!deps.discovery || !hosted?.magnet) return stopped;
+      try {
+        const withdrawn = await deps.discovery.withdraw({
+          title: hosted.name,
+          magnet: hosted.magnet,
+          tags: ["torrential"],
+          active: false,
+        });
+        return { ...stopped, availabilityWithdrawn: withdrawn.published };
+      } catch (error) {
+        return {
+          ...stopped,
+          availabilityWithdrawn: false,
+          availabilityWithdrawError: error instanceof Error ? error.message : String(error),
+        };
+      }
     },
   };
 }

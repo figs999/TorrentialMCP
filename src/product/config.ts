@@ -44,6 +44,16 @@ const httpJsonSourceSchema = z.object({
   fieldMap: httpJsonFieldMapSchema,
 });
 
+const nostrDiscoverySchema = z
+  .object({
+    enabled: z.boolean().default(true),
+    relays: z.array(z.string().url()).optional(),
+    secretKey: z.string().min(1).optional(),
+    maxWaitMs: z.number().int().positive().optional(),
+    availabilityTtlSeconds: z.number().int().positive().optional(),
+  })
+  .default({ enabled: true });
+
 const configSchema = z.object({
   sources: z
     .object({
@@ -57,6 +67,11 @@ const configSchema = z.object({
       queueStatePath: z.string().optional(),
     })
     .default({}),
+  discovery: z
+    .object({
+      nostr: nostrDiscoverySchema,
+    })
+    .default({ nostr: { enabled: true } }),
 });
 
 export interface ProductSourcesConfig {
@@ -69,9 +84,22 @@ export interface ProductStorageConfig {
   queueStatePath?: string;
 }
 
+export interface ProductNostrDiscoveryConfig {
+  enabled: boolean;
+  relays?: string[];
+  secretKey?: string;
+  maxWaitMs?: number;
+  availabilityTtlSeconds?: number;
+}
+
+export interface ProductDiscoveryConfig {
+  nostr: ProductNostrDiscoveryConfig;
+}
+
 export interface ProductConfig {
   sources: ProductSourcesConfig;
   storage: ProductStorageConfig;
+  discovery: ProductDiscoveryConfig;
 }
 
 export async function loadProductConfig(path: string): Promise<ProductConfig> {

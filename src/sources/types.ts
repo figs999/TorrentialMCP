@@ -17,6 +17,11 @@ export interface SourceSearchResult {
   filesCount?: number;
   category?: string;
   sourceUrl?: string;
+  availability?: {
+    active: boolean;
+    availableUntil?: number;
+    source?: string;
+  };
 }
 
 export interface SourceAdapter {

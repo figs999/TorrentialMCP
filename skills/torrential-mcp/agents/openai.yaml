@@ -1,4 +1,4 @@
 interface:
   display_name: "Torrential MCP"
-  short_description: "Torrent tools for agent workflows"
-  default_prompt: "Use Torrential to search, inspect, download, host, and seed torrents through the local MCP server."
+  short_description: "Torrent tools with active publish discovery for agent workflows"
+  default_prompt: "Use Torrential to search, inspect, download, host, publish active torrent availability, find published magnets by name or hash, and seed torrents through the local MCP server."

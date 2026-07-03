@@ -135,6 +135,11 @@ export class QueueService {
     return [...this.hosted.values()].map((torrent) => ({ ...torrent }));
   }
 
+  hostedStatus(hostedTorrentId: string): HostedTorrent | undefined {
+    const hosted = this.hosted.get(hostedTorrentId);
+    return hosted ? { ...hosted } : undefined;
+  }
+
   async pause(jobId: string): Promise<DownloadJob> {
     const job = this.requireJob(jobId);
     job.status = "paused";

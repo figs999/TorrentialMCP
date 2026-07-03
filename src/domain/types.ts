@@ -16,6 +16,11 @@ export interface TorrentResult {
   addedAt?: number;
   filesCount?: number;
   category?: string;
+  availability?: {
+    active: boolean;
+    availableUntil?: number;
+    source?: string;
+  };
   rankSignals: {
     seeders: number;
     leechers: number;
